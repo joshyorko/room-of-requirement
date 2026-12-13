@@ -17,7 +17,8 @@ if [ "${1:-}" != "--in-container" ]; then
         "${image}" /ror-docker-image-smoke.sh --in-container
 fi
 
-fixture="$(mktemp -d /tmp/ror-docker-image-smoke.XXXXXX)"
+# The DinD entrypoint can mount a tmpfs over /tmp during daemon startup.
+fixture="$(mktemp -d /var/tmp/ror-docker-image-smoke.XXXXXX)"
 export ROR_DOCKER_DATA_ROOT="${fixture}/data"
 export ROR_DOCKER_EFFECTIVE_CONFIG="${fixture}/effective.json"
 export ROR_DOCKER_TEST_PROFILE_DIR="${fixture}/profile.d"
