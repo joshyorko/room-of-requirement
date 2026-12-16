@@ -88,6 +88,8 @@ RUN apk add --no-cache \
     glibc-locales \
     just \
     jq \
+    so:libcrypto.so.3 \
+    so:libssl.so.3 \
     libstdc++ \
     ncurses \
     openssh-client \
@@ -364,6 +366,10 @@ RUN mkdir -p \
 # Switch to vscode user (satisfies Hadolint DL3002)
 # Docker-in-Docker is handled by entrypoint.sh which uses sudo to start dockerd
 USER 1000
+
+RUN --mount=type=bind,source=src/common/check-openssl.c,target=/check-openssl.c \
+    --mount=type=tmpfs,target=/tmp \
+    /usr/bin/cc /check-openssl.c -ldl -o /tmp/check-openssl && /tmp/check-openssl
 
 # Environment
 ENV HOME=/home/vscode \
