@@ -50,6 +50,7 @@ RUN apt-get update && \
         gnupg \
         just \
         jq \
+        libssl3t64 \
         locales \
         ncurses-bin \
         openssh-client \
@@ -132,6 +133,10 @@ RUN chmod +x \
     chmod +x /usr/local/bin/ujust
 
 USER 1000
+
+RUN --mount=type=bind,source=src/common/check-openssl.c,target=/check-openssl.c \
+    --mount=type=tmpfs,target=/tmp \
+    /usr/bin/cc /check-openssl.c -ldl -o /tmp/check-openssl && /tmp/check-openssl
 
 ENV HOME=/home/vscode \
     SHELL=/bin/zsh \
