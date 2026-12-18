@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.21.3](https://github.com/joshyorko/room-of-requirement/compare/v1.21.2...v1.21.3) (2026-12-18)
+
+
+### 🐛 Bug Fixes
+
+* ensure Copilot OpenSSL runtime is available in all images ([#635](https://github.com/joshyorko/room-of-requirement/issues/635)) ([839e6c7](https://github.com/joshyorko/room-of-requirement/commit/839e6c7762a1c08d358bb8babc9b682e52fef991))
+* keep Wolfi Docker smoke fixtures outside /tmp ([#625](https://github.com/joshyorko/room-of-requirement/issues/625)) ([bf59736](https://github.com/joshyorko/room-of-requirement/commit/bf5973646ccfbe039da1fe1292429ea9877adafa))
+
 ## [1.21.2](https://github.com/joshyorko/room-of-requirement/compare/v1.21.1...v1.21.2) (2026-11-21)
 
 
