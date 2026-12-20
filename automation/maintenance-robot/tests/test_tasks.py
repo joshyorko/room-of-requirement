@@ -7,6 +7,24 @@ from maintenance_robot import tasks
 
 
 class MaintenanceTaskTests(unittest.TestCase):
+    def test_progress_reaches_completion_only_after_the_report_is_written(self) -> None:
+        with (
+            patch.object(tasks, "_load_allowlists", return_value={}),
+            patch.object(tasks, "_validate_curated_brewfiles", return_value=[]),
+            patch.object(tasks, "update_devcontainer_lockfile"),
+            patch.object(tasks, "_write_report") as write_report,
+            patch("robocorp.log.info") as emit,
+        ):
+            tasks.maintenance()
+            self.assertEqual(3, emit.call_count)
+            self.assertIn("100%", emit.call_args.args[0])
+
+            emit.reset_mock()
+            write_report.side_effect = OSError("report failed")
+            with self.assertRaises(OSError):
+                tasks.maintenance()
+            self.assertFalse(any("100%" in call.args[0] for call in emit.call_args_list))
+
     def test_validates_the_canonical_brewfile_directory(self) -> None:
         canonical = tasks.REPO_ROOT / "src" / "common" / "brew"
         with patch.object(tasks, "BrewfileValidator") as validator_type:

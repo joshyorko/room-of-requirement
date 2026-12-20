@@ -3,10 +3,15 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from packaging.version import Version
+from ruamel.yaml import YAML
 
+from maintenance_robot.allowlist_loader import load_allowlist
 from maintenance_robot.downloads import DownloadsUpdater
+from maintenance_robot.github_api import ReleaseInfo
+from maintenance_robot.pypi_api import PackageInfo
 from maintenance_robot.reporter import MaintenanceReport
 
 
@@ -15,6 +20,33 @@ _DIGEST_PATTERN = r"ARG IMAGE=image:\d+\.\d+\.\d+-cli@sha256:(?P<sha256>[a-f0-9]
 
 
 class DownloadsUpdaterTests(unittest.TestCase):
+    def test_updates_provider_and_task_pins_in_the_robot_manifest(self) -> None:
+        robot = Path(__file__).resolve().parents[1]
+        allowlist = load_allowlist(robot / "allowlists/downloads.json")
+        packages = ("actions-robot-utils", "robocorp-tasks", "robocorp-log", "truststore", "pip", "tenacity")
+        targets = {name: allowlist[name] for name in ("uv", *packages)}
+        version = Version("99.1.2")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            manifest = root / "automation/maintenance-robot/conda.yaml"
+            manifest.parent.mkdir(parents=True)
+            manifest.write_bytes((robot / "conda.yaml").read_bytes())
+            with (
+                patch("maintenance_robot.downloads.fetch_github_version",
+                      return_value=ReleaseInfo(str(version), version)) as release,
+                patch("maintenance_robot.downloads.fetch_pypi_version",
+                      return_value=PackageInfo(version, str(version))),
+            ):
+                DownloadsUpdater(targets, root, MaintenanceReport()).update_targets()
+
+            self.assertEqual("astral-sh/uv", release.call_args.kwargs["repo"])
+            plan = YAML(typ="safe").load(manifest)["rcc"]
+            self.assertEqual(str(version), plan["uv-version"])
+            pins = next(group["pip"] for group in plan["dependencies"] if isinstance(group, dict))
+            for name in packages:
+                self.assertIn(f"{name}=={version}", pins)
+            self.assertFalse(any(pin.startswith("robocorp==") for pin in pins))
+
     def _updater(self, report: MaintenanceReport) -> DownloadsUpdater:
         return DownloadsUpdater({}, Path("."), report)
 

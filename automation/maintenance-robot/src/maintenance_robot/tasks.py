@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 from typing import Dict
 
+from actions.robot_utils import ProgressTracker, RobotLog
 from robocorp.tasks import get_current_task, get_output_dir, task
 
 from maintenance_robot.allowlist_loader import load_allowlist
@@ -38,6 +39,7 @@ def maintenance() -> None:
     allowlists = _load_allowlists()
     report = MaintenanceReport()
     failures: list[str] = []
+    progress = ProgressTracker("Maintenance", 3, emit=RobotLog().info)
 
     # Update specialized allowlisted downloads. Standard Dockerfile dependencies
     # remain Renovate-owned and are marked manual-only in the allowlist.
@@ -45,6 +47,7 @@ def maintenance() -> None:
     if downloads_allowlist:
         downloads_updater = DownloadsUpdater(downloads_allowlist, repo_root=REPO_ROOT, report=report)
         downloads_updater.update_targets()
+    progress.update(1, f"Download changes: {len(report.downloads)}")
 
     brewfile_issues = _validate_curated_brewfiles()
     if brewfile_issues:
@@ -56,12 +59,15 @@ def maintenance() -> None:
             )
         )
 
+    progress.update(2, f"Brewfile issues: {len(brewfile_issues)}")
+
     # Regenerate devcontainer lockfile to keep feature digests pinned
     update_devcontainer_lockfile(REPO_ROOT, report)
 
     _write_report(report)
     if failures:
         raise RuntimeError("\n".join(failures))
+    progress.update(3, f"Feature lock changes: {len(report.lockfile)}")
 
 
 @task

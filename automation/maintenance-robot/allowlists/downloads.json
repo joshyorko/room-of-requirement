@@ -14,17 +14,15 @@
     ]
   },
   "uv": {
-    "source": "conda",
-    "channel": "conda-forge",
-    "package": "uv",
-    "platform": "linux-64",
+    "source": "release",
+    "repo": "astral-sh/uv",
     "max_major": null,
     "include_prerelease": false,
     "targets": [
       {
         "file": "automation/maintenance-robot/conda.yaml",
         "patterns": [
-          "uv=(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)"
+          "uv-version: \"(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)\""
         ]
       }
     ]
@@ -43,44 +41,86 @@
       }
     ]
   },
-  "click": {
+  "actions-robot-utils": {
     "source": "pypi",
-    "package": "click",
+    "package": "actions-robot-utils",
     "max_major": null,
     "include_prerelease": false,
     "targets": [
       {
         "file": "automation/maintenance-robot/conda.yaml",
         "patterns": [
-          "click==(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)"
+          "actions-robot-utils==(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)"
         ]
       }
     ]
   },
-  "robocorp": {
+  "robocorp-tasks": {
     "source": "pypi",
-    "package": "robocorp",
+    "package": "robocorp-tasks",
     "max_major": null,
     "include_prerelease": false,
     "targets": [
       {
         "file": "automation/maintenance-robot/conda.yaml",
         "patterns": [
-          "robocorp==(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)"
+          "robocorp-tasks==(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)"
         ]
       }
     ]
   },
-  "robocorp-truststore": {
+  "robocorp-log": {
     "source": "pypi",
-    "package": "robocorp-truststore",
+    "package": "robocorp-log",
     "max_major": null,
     "include_prerelease": false,
     "targets": [
       {
         "file": "automation/maintenance-robot/conda.yaml",
         "patterns": [
-          "robocorp-truststore==(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)"
+          "robocorp-log==(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)"
+        ]
+      }
+    ]
+  },
+  "truststore": {
+    "source": "pypi",
+    "package": "truststore",
+    "max_major": null,
+    "include_prerelease": false,
+    "targets": [
+      {
+        "file": "automation/maintenance-robot/conda.yaml",
+        "patterns": [
+          "truststore==(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)"
+        ]
+      }
+    ]
+  },
+  "pip": {
+    "source": "pypi",
+    "package": "pip",
+    "max_major": null,
+    "include_prerelease": false,
+    "targets": [
+      {
+        "file": "automation/maintenance-robot/conda.yaml",
+        "patterns": [
+          "pip==(?P<version>[0-9]+\\.[0-9]+(?:\\.[0-9]+)?)"
+        ]
+      }
+    ]
+  },
+  "tenacity": {
+    "source": "pypi",
+    "package": "tenacity",
+    "max_major": null,
+    "include_prerelease": false,
+    "targets": [
+      {
+        "file": "automation/maintenance-robot/conda.yaml",
+        "patterns": [
+          "tenacity==(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)"
         ]
       }
     ]

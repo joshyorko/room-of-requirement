@@ -31,7 +31,7 @@ automation/maintenance-robot/
 │   ├── downloads.json          # external download pins (with regex patterns)
 │   ├── github_actions.json     # allowlisted GitHub Actions + version constraints
 │   └── homebrew.json           # core Homebrew tools (informational/logging only)
-├── conda.yaml                  # execution environment (Python 3.13 + uv + robocorp)
+├── conda.yaml                  # RCC provider plan for Python, Node.js and PyPI packages
 ├── robot.yaml                  # robot definition consumed by rcc
 ├── src/maintenance_robot/
 │   ├── __init__.py
@@ -52,20 +52,38 @@ Generated artefacts (for example `output/maintenance_report.json`) are ignored v
 
 ## Running Locally
 
-1. Ensure `rcc` is available (install via `brew install --cask joshyorko/tools/rcc`).
-2. Pre-build/resolve the holotree environment:
+Use RCC 18.20.1 or newer for the pinned uv provider. CI uses 18.20.2.
+Rattler installs Python and Node.js from conda-forge. RCC uses uv to install
+the PyPI packages listed under `pip:`. Robocorp Tasks checks the runtime pip
+version before enabling native certificate stores. The bot uses
+`actions-robot-utils` to send progress to Robocorp Log.
+
+From the repository root, resolve the environment and run the non-mutating tests.
 
 ```shell
 rcc ht vars -r automation/maintenance-robot/robot.yaml --json
+rcc run -r automation/maintenance-robot/robot.yaml -t unit-tests --silent
 ```
 
-3. Run the maintenance task from the repository root:
+Run maintenance to update tracked files.
 
 ```shell
 rcc run -r automation/maintenance-robot/robot.yaml --task maintenance --silent
 ```
 
-The robot prefers freeze artifacts from `output/environment_*_freeze.yaml` when present and falls back to `conda.yaml`.
+### Refreshing a stale environment
+
+RCC selects the matching platform freeze in `output/` before `conda.yaml`.
+Freezes include post-install commands. If RCC tries to run a removed script
+or ignores changed pins, move just the selected freeze aside and run the tests
+to generate a new one. On Linux x86-64, run these commands from the repository root.
+
+```shell
+robot=automation/maintenance-robot
+freeze="$robot/output/environment_linux_amd64_freeze.yaml"
+mv "$freeze" "$freeze.$(date +%s).bak" &&
+  rcc run -r "$robot/robot.yaml" -t unit-tests --silent
+```
 
 ### Available Tasks
 
@@ -80,12 +98,6 @@ The robot prefers freeze artifacts from `output/environment_*_freeze.yaml` when 
 | **test-devcontainer** | `--task test-devcontainer` | Test devcontainer build |
 | **unit-tests** | `--task unit-tests` | Run non-mutating maintenance-robot unit tests |
 
-To inspect the resolved environment without running the robot:
-
-```shell
-rcc ht vars -r automation/maintenance-robot/robot.yaml --json
-```
-
 A summary of changes is written to `automation/maintenance-robot/output/maintenance_report.json`.
 
 ## Allowlist Strategy
@@ -94,7 +106,7 @@ A summary of changes is written to `automation/maintenance-robot/output/maintena
 
 Targets files for version and digest updates:
 - **PyPI packages**: Fetch latest version for Python dependencies
-- **GitHub releases**: Fetch latest stable release tags such as Docker Compose
+- **GitHub releases**: Track the RCC `uv-version` pin from `astral-sh/uv` releases
 - **Docker Hub images**: Fetch latest matching tag and refresh pinned digests
 - Uses regex patterns with named groups: `(?P<version>...)`
 

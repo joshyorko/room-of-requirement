@@ -1,25 +1,24 @@
-# For more details on the format and content:
-# https://github.com/robocorp/rcc/blob/master/docs/recipes.md#what-is-in-condayaml
-# Tip: Adding a link to the release notes of the packages helps maintenance and security.
-
-channels:
-  - conda-forge
-
-dependencies:
-  - python=3.13.11
-  - uv=0.13.13
-  - nodejs=24.12.0
-
-  - pip:
-      - requests==2.34.2
-      - ruamel.yaml==0.19.1
-      - click==8.5.1
-      - robocorp==3.2.0
-      - robocorp-truststore==0.9.1
-      - python-dotenv==1.2.1
+dependencies: rcc-provider-plan-v1
+rcc:
+  schema-version: 1
+  package-managers: {conda: rattler, pypi: uv}
+  uv-version: "0.14.0"
+  channels: [conda-forge]
+  dependencies:
+    - python=3.13.11
+    - nodejs=24.12.0
+    - pip:
+        # Robocorp Tasks checks pip metadata before enabling system certificates.
+        - pip==26.3.1
+        - truststore==0.10.5
+        - actions-robot-utils==0.1.0
+        - robocorp-tasks==4.1.1
+        - robocorp-log==3.1.7
+        - packaging==24.2
+        - tenacity==9.2.1
+        - requests==2.34.2
+        - ruamel.yaml==0.19.1
+        - python-dotenv==1.2.1
 
 rccPostInstall:
   - npm install -g @devcontainers/cli@0.89.0
-
-variables:
-  PYTHONPATH: "${ROBOT_ROOT}/src"
