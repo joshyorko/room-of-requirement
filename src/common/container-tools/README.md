@@ -7,15 +7,19 @@ Go code embedded in previously compiled executables.
 Release archives, their checksums, and upstream revisions are pinned in that
 manifest. The Go builder image is pinned in each variant Dockerfile. Builds check
 embedded Go metadata and command versions before producing an artifact manifest.
-Source downloads have connection and transfer limits. Compilation defaults to two
+Source downloads retry transient failures up to three times with curl's
+exponential backoff. Each attempt has a 15-second connection limit and a
+180-second transfer limit. Retries can start within 600 seconds. Checksum
+failures stop the build immediately. Compilation defaults to two
 Go workers; `GOMAXPROCS` can override that build-only limit.
 
-Compose, Buildx, and containerd are static binaries. Ubuntu and Debian use Docker
-CE instead of Moby and reapply the verified binaries after the upstream DinD
+Ubuntu and Debian use Docker CE and rebuild Compose, Buildx, and containerd
+as static binaries. They reapply the verified binaries after the upstream DinD
 feature. The local feature lives under `.devcontainer/features/` because the
 pinned DevContainer CLI requires local features beneath that directory.
 
-Wolfi rebuilds Buildah, Podman, and Skopeo against Wolfi's native libraries.
+Wolfi installs Docker CLI, Compose, Buildx, and containerd from Wolfi packages.
+It rebuilds only Buildah, Podman, and Skopeo against Wolfi's native libraries.
 Podman and Buildah retain GPGME signing, storage drivers, and the original native
 build tags. Podman retains its remote client, rootless port helper, Quadlet,
 systemd units, generators, and package aliases.

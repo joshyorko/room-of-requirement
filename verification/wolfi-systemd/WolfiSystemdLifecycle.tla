@@ -3,7 +3,7 @@ EXTENDS Naturals, FiniteSets
 
 CONSTANTS Flavor, SeedFailurePolicy, SeedFails,
           CgroupDelegated, PackagesInstalled, DockerAvailable, VolumeAlreadyExists,
-          PodmanPrepSucceeds, KvmDevicePresent, KvmPrepSucceeds,
+          PodmanPrepSucceeds, CpuQuotaEnforced, KvmDevicePresent, KvmPrepSucceeds,
           CgroupNamespace, VscodeUID
 
 VARIABLE s
@@ -46,11 +46,12 @@ Init ==
         brewUnitFailed |-> FALSE,
         brewActive |-> FALSE,
         brewRestarts |-> 0,
-        brewPids |-> 0,
-        tcpListeners |-> 0,
+        redisMainPidVerified |-> FALSE,
+        ownsListener |-> FALSE,
         shellAttached |-> FALSE,
         shellDetachedWithBrew |-> FALSE,
-        t3Home |-> "absent",
+        legacyDelegated |-> FALSE,
+        pythonInstalled |-> FALSE,
         volumeOwner |-> IF VolumeAlreadyExists THEN "other" ELSE "none",
         volumeDeleted |-> FALSE,
         deletedVolumeOwner |-> "none",
@@ -87,6 +88,30 @@ BootLegacyWolfi ==
     /\ s' = [s EXCEPT !.container = "running",
                     !.pid1 = "entrypoint",
                     !.systemdActive = FALSE]
+
+\* The legacy case starts with a private, owned root needing delegation.
+PrepareLegacyStorage ==
+    /\ Flavor = "wolfi"
+    /\ s.container = "running"
+    /\ ~s.podmanStorageReady
+    /\ s' = [s EXCEPT !.podmanStorageReady = TRUE]
+
+DelegateLegacyControllers ==
+    /\ Flavor = "wolfi"
+    /\ s.container = "running"
+    /\ s.podmanStorageReady
+    /\ ~s.legacyDelegated
+    /\ s' = [s EXCEPT !.legacyDelegated = PodmanPrepSucceeds,
+                    !.container = IF PodmanPrepSucceeds THEN "running" ELSE "failed"]
+
+CheckLegacyQuota ==
+    /\ Flavor = "wolfi"
+    /\ s.container = "running"
+    /\ s.podmanStorageReady
+    /\ s.legacyDelegated
+    /\ ~s.podmanSmokeChecked
+    /\ s' = [s EXCEPT !.podmanSmokeChecked = TRUE,
+                    !.podmanSmokeResult = IF CpuQuotaEnforced THEN "pass" ELSE "fail"]
 
 BootRejected ==
     /\ Flavor = "wolfi-systemd"
@@ -205,7 +230,7 @@ CheckPodmanSmoke ==
     /\ s.dockerSmokeResult = "pass"
     /\ ~s.podmanSmokeChecked
     /\ s' = [s EXCEPT !.podmanSmokeChecked = TRUE,
-                    !.podmanSmokeResult = IF s.podmanStorageReady THEN "pass" ELSE "fail"]
+                    !.podmanSmokeResult = IF s.podmanStorageReady /\ CpuQuotaEnforced THEN "pass" ELSE "fail"]
 
 CheckKvmSmoke ==
     /\ s.runtimeSmokeStarted
@@ -224,19 +249,24 @@ CheckDockerSmoke ==
     /\ s' = [s EXCEPT !.dockerSmokeChecked = TRUE,
                     !.dockerSmokeResult = IF s.dockerReady THEN "pass" ELSE "fail"]
 
+InstallProbePython ==
+    /\ s.userManager
+    /\ ~s.pythonInstalled
+    /\ s' = [s EXCEPT !.pythonInstalled = TRUE]
+
 InstallFormula ==
+    /\ s.pythonInstalled
     /\ s.userManager
     /\ ~s.runtimeSmokeStarted
     /\ ~s.dockerSmokeChecked
     /\ ~s.formulaInstalled
-    /\ s' = [s EXCEPT !.formulaInstalled = TRUE,
-                    !.t3Home = "scratch"]
+    /\ s' = [s EXCEPT !.formulaInstalled = TRUE]
 
 StartBrewService ==
     /\ s.container = "running"
     /\ s.userManager
     /\ s.formulaInstalled
-    /\ s.t3Home = "scratch"
+    /\ s.pythonInstalled
     /\ ~s.runtimeSmokeStarted
     /\ ~s.dockerSmokeChecked
     /\ ~s.brewActive
@@ -244,16 +274,16 @@ StartBrewService ==
                     !.brewUnitFailed = FALSE,
                     !.brewActive = TRUE,
                     !.brewRestarts = 0,
-                    !.brewPids = 1,
-                    !.tcpListeners = 1]
+                    !.redisMainPidVerified = TRUE,
+                    !.ownsListener = TRUE]
 
 RestartBrewService ==
     /\ s.brewActive
     /\ ~s.runtimeSmokeStarted
     /\ s.brewRestarts = 0
     /\ s' = [s EXCEPT !.brewRestarts = 1,
-                    !.brewPids = 1,
-                    !.tcpListeners = 1]
+                    !.redisMainPidVerified = TRUE,
+                    !.ownsListener = TRUE]
 
 DetachShell ==
     /\ s.shellAttached
@@ -274,9 +304,8 @@ StopBrewService ==
                     !.brewLifecycleComplete = TRUE,
                     !.brewUnitFailed = FALSE,
                     !.brewActive = FALSE,
-                    !.brewPids = 0,
-                    !.tcpListeners = 0,
-                    !.t3Home = "absent",
+                    !.redisMainPidVerified = FALSE,
+                    !.ownsListener = FALSE,
                     !.shellDetachedWithBrew = FALSE]
 
 BeginRuntimeSmoke ==
@@ -295,11 +324,11 @@ AutoStartPersistedBrew ==
     /\ s.brewUnitRegistered
     /\ ~s.brewActive
     /\ s.formulaInstalled
-    /\ s.t3Home = "scratch"
+    /\ s.pythonInstalled
     /\ s' = [s EXCEPT !.brewActive = TRUE,
                     !.brewUnitFailed = FALSE,
-                    !.brewPids = 1,
-                    !.tcpListeners = 1]
+                    !.redisMainPidVerified = TRUE,
+                    !.ownsListener = TRUE]
 
 PersistedBrewCannotRun ==
     /\ s.userManager
@@ -311,6 +340,7 @@ PersistedBrewCannotRun ==
 StopContainer ==
     /\ s.container = "running"
     /\ s' = [s EXCEPT !.container = "stopped",
+                    !.legacyDelegated = FALSE,
                     !.pid1 = "none",
                     !.systemdActive = FALSE,
                     !.dbusReady = FALSE,
@@ -330,8 +360,8 @@ StopContainer ==
                     !.runtimeSmokeStarted = FALSE,
                     !.probeUnitActive = FALSE,
                     !.brewActive = FALSE,
-                    !.brewPids = 0,
-                    !.tcpListeners = 0,
+                    !.redisMainPidVerified = FALSE,
+                    !.ownsListener = FALSE,
                     !.shellAttached = FALSE,
                     !.shellDetachedWithBrew = FALSE,
                     !.initComplete = FALSE,
@@ -362,8 +392,8 @@ RestartContainer ==
                     !.runtimeSmokeStarted = FALSE,
                     !.probeUnitActive = FALSE,
                     !.brewActive = FALSE,
-                    !.brewPids = 0,
-                    !.tcpListeners = 0,
+                    !.redisMainPidVerified = FALSE,
+                    !.ownsListener = FALSE,
                     !.initComplete = FALSE,
                     !.initFailed = FALSE,
                     !.initAttempts = 0]
@@ -397,11 +427,11 @@ RecreateContainer ==
                     !.brewActive = FALSE,
                     !.brewLifecycleComplete = FALSE,
                     !.runtimeSmokeStarted = FALSE,
-                    !.brewPids = 0,
-                    !.tcpListeners = 0,
+                    !.redisMainPidVerified = FALSE,
+                    !.ownsListener = FALSE,
                     !.shellAttached = FALSE,
                     !.shellDetachedWithBrew = FALSE,
-                    !.t3Home = "absent",
+                    !.pythonInstalled = FALSE,
                     !.initComplete = FALSE,
                     !.initFailed = FALSE,
                     !.initAttempts = 0]
@@ -415,8 +445,8 @@ RemoveContainer ==
                     !.dockerReady = FALSE,
                     !.probeUnitActive = FALSE,
                     !.brewActive = FALSE,
-                    !.brewPids = 0,
-                    !.tcpListeners = 0]
+                    !.redisMainPidVerified = FALSE,
+                    !.ownsListener = FALSE]
 
 PartialCleanupFailure ==
     /\ s.container = "stopped"
@@ -441,6 +471,9 @@ Next ==
     \/ RejectVolumeCollision
     \/ BootSystemd
     \/ BootLegacyWolfi
+    \/ PrepareLegacyStorage
+    \/ DelegateLegacyControllers
+    \/ CheckLegacyQuota
     \/ BootRejected
     \/ StartDBus
     \/ StartLogind
@@ -456,6 +489,7 @@ Next ==
     \/ CheckPodmanSmoke
     \/ CheckKvmSmoke
     \/ CheckDockerSmoke
+    \/ InstallProbePython
     \/ InstallFormula
     \/ StartBrewService
     \/ RestartBrewService
@@ -477,6 +511,9 @@ Spec ==
     Init
     /\ [][Next]_vars
     /\ WF_vars(BootSystemd \/ BootLegacyWolfi \/ BootRejected)
+    /\ WF_vars(PrepareLegacyStorage)
+    /\ WF_vars(DelegateLegacyControllers)
+    /\ WF_vars(CheckLegacyQuota)
     /\ WF_vars(StartDBus)
     /\ WF_vars(StartLogind)
     /\ WF_vars(InitializeHomeSuccess \/ InitializeHomeFailureIgnored \/ InitializeHomeFailureRejected)
@@ -523,11 +560,12 @@ TypeOK ==
     /\ s.brewUnitFailed \in BOOLEAN
     /\ s.brewActive \in BOOLEAN
     /\ s.brewRestarts \in 0..1
-    /\ s.brewPids \in 0..1
-    /\ s.tcpListeners \in 0..1
+    /\ s.redisMainPidVerified \in BOOLEAN
+    /\ s.ownsListener \in BOOLEAN
     /\ s.shellAttached \in BOOLEAN
     /\ s.shellDetachedWithBrew \in BOOLEAN
-    /\ s.t3Home \in {"absent", "scratch"}
+    /\ s.legacyDelegated \in BOOLEAN
+    /\ s.pythonInstalled \in BOOLEAN
     /\ s.volumeOwner \in {"none", "this-run", "other"}
     /\ s.volumeDeleted \in BOOLEAN
     /\ s.deletedVolumeOwner \in {"none", "this-run", "other"}
@@ -555,13 +593,19 @@ ProbeServiceRunsAsVscode == s.probeUnitActive => s.vscodeUID = 1000
 BrewServiceContract ==
     s.brewActive =>
       s.userManager /\ s.homeSeeded /\ s.formulaInstalled /\ s.brewUnitRegistered /\
-      s.t3Home = "scratch" /\ s.vscodeUID = 1000 /\
-      s.brewPids = 1 /\ s.tcpListeners = 1
+      s.pythonInstalled /\ s.vscodeUID = 1000 /\
+      s.redisMainPidVerified = TRUE /\ s.ownsListener = TRUE
 
 NoDuplicateDocker == s.dockerStarts \in 0..1
 
 PodmanSmokeEvidence == s.podmanSmokeResult = "pass" =>
-    s.userManager /\ s.podmanStorageReady /\ s.runtimeOwner = "vscode" /\ s.vscodeUID = 1000
+    CpuQuotaEnforced /\ s.podmanStorageReady /\ s.vscodeUID = 1000 /\
+    (Flavor = "wolfi" => s.legacyDelegated) /\
+    (Flavor = "wolfi-systemd" => s.userManager /\ s.runtimeOwner = "vscode")
+
+LegacyQuotaPasses ==
+    (Flavor = "wolfi" /\ s.container = "running") ~>
+      (s.podmanSmokeResult = "pass" \/ s.container \in {"stopped", "absent"})
 
 KvmNotRunOnlyWhenUnavailable == s.kvmSmokeResult = "not-run" => ~KvmDevicePresent
 
@@ -574,7 +618,7 @@ DetachedBrewRemainsActive == s.shellDetachedWithBrew => s.brewActive
 StoppedContainerHasNoLiveServices ==
     s.container = "stopped" =>
       ~s.systemdActive /\ ~s.userManager /\ ~s.dockerReady /\
-      ~s.probeUnitActive /\ ~s.brewActive /\ s.brewPids = 0 /\ s.tcpListeners = 0
+      ~s.probeUnitActive /\ ~s.brewActive /\ s.redisMainPidVerified = FALSE /\ s.ownsListener = FALSE
 
 PrivateCgroupNamespace == s.cgroupNamespace = "private"
 

@@ -2,6 +2,7 @@
 """Integrity checks for the container-tool source builder."""
 
 import importlib.util
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import io
 import os
 from pathlib import Path
@@ -11,6 +12,8 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+import threading
+import time
 import unittest
 from unittest.mock import patch
 
@@ -49,6 +52,38 @@ class SourceBuildTests(unittest.TestCase):
                 member.size = 4
                 archive.addfile(member, io.BytesIO(b'data'))
         return path
+
+    def test_download_replaces_partial_timeout_and_stops_on_not_found(self):
+        requests = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                requests.append(self.path)
+                if self.path == '/missing':
+                    self.send_error(404)
+                    return
+                self.send_response(200)
+                self.end_headers()
+                if len(requests) == 1:
+                    self.wfile.write(b'incomplete archive')
+                    time.sleep(1.2)
+                else:
+                    self.wfile.write(b'complete')
+
+        with HTTPServer(('127.0.0.1', 0), Handler) as server, tempfile.TemporaryDirectory() as work:
+            url = f'http://127.0.0.1:{server.server_port}'
+            archive = Path(work) / 'archive'
+            thread = threading.Thread(target=server.serve_forever)
+            thread.start()
+            try:
+                self.builder.download_source(url + '/source', archive, timeout=1)
+                self.assertEqual(archive.read_bytes(), b'complete')
+                with self.assertRaises(subprocess.CalledProcessError):
+                    self.builder.download_source(url + '/missing', archive, timeout=1)
+                self.assertEqual(requests, ['/source', '/source', '/missing'])
+            finally:
+                server.shutdown()
+                thread.join()
 
     def test_checksum_mismatch_prevents_extraction(self):
         with tempfile.TemporaryDirectory() as temporary:

@@ -10,12 +10,12 @@ export const state = (v) => {
     s.dockerSmokeResult === "fail" ? "nested Docker failed" : null,
   ].filter(Boolean);
   const suffix = smokeFailures.length ? `; ${smokeFailures.join(", ")}` : "";
-  if (s.brewActive && s.runtimeSmokeStarted) return `T3 service active as runtime smoke starts${suffix}`;
+  if (s.brewActive && s.runtimeSmokeStarted) return `Redis service active as runtime smoke starts${suffix}`;
   if (s.brewActive && s.shellDetachedWithBrew && !s.homeSeeded)
-    return `T3 service remains after shell detach with HOME unseeded${suffix}`;
-  if (s.brewActive && s.shellDetachedWithBrew) return `T3 service active after shell detach${suffix}`;
-  if (s.brewActive && !s.homeSeeded) return `T3 service active while HOME is unseeded${suffix}`;
-  if (s.brewActive) return `Homebrew T3 service active as vscode${suffix}`;
+    return `Redis service remains after shell detach with HOME unseeded${suffix}`;
+  if (s.brewActive && s.shellDetachedWithBrew) return `Redis service active after shell detach${suffix}`;
+  if (s.brewActive && !s.homeSeeded) return `Redis service active while HOME is unseeded${suffix}`;
+  if (s.brewActive) return `Homebrew Redis service active as vscode${suffix}`;
   if (s.brewUnitRegistered) return `Homebrew unit registered, inactive${suffix}`;
   if (s.runtimeSmokeStarted && s.kvmSmokeChecked && s.podmanSmokeResult === "pass" && s.dockerSmokeResult === "pass")
     return `Runtime smoke complete; KVM ${s.kvmSmokeResult}${suffix}`;
@@ -25,9 +25,12 @@ export const state = (v) => {
   if (s.brewLifecycleComplete) return `Homebrew service stopped; container contracts remain${suffix}`;
   if (s.kvmSmokeChecked && s.podmanSmokeResult === "pass" && s.dockerSmokeResult === "pass")
     return `Docker and Podman passed; KVM ${s.kvmSmokeResult}${suffix}`;
+  if (s.pid1 === "entrypoint" && s.podmanSmokeChecked) return "Legacy CPU quota " + s.podmanSmokeResult;
+  if (s.legacyDelegated) return "Legacy controllers delegated";
+  if (s.pid1 === "entrypoint" && s.podmanStorageReady) return "Legacy storage prepared";
   if (s.podmanSmokeChecked) return `Docker and Podman smoke ${s.podmanSmokeResult}${suffix}`;
   if (s.dockerSmokeChecked) return `Docker smoke ${s.dockerSmokeResult}${suffix}`;
-  if (s.formulaInstalled) return `T3 formula installed; user service not started${suffix}`;
+  if (s.formulaInstalled) return `Redis formula installed; user service not started${suffix}`;
   if (s.userManager && !s.homeSeeded) return "vscode user manager ready with HOME unseeded";
   if (s.userManager) return "vscode user manager ready";
   if (s.dockerReady && !s.homeSeeded) return "Docker ready with HOME unseeded";
@@ -62,8 +65,12 @@ export const step = (action) => ({
   CheckPodmanSmoke: "check rootless Podman setup",
   CheckKvmSmoke: "check KVM when present or report NOT RUN",
   CheckDockerSmoke: "check nested Docker",
+  InstallProbePython: "install Python for the socket probe",
+  PrepareLegacyStorage: "prepare rootless storage",
+  DelegateLegacyControllers: "delegate controllers before user sessions",
+  CheckLegacyQuota: "read the nested CPU quota",
   InstallFormula: "install the unchanged Homebrew formula explicitly",
-  StartBrewService: "start one t3 serve Homebrew service",
+  StartBrewService: "start the Redis Homebrew service",
   RestartBrewService: "restart the Homebrew service",
   DetachShell: "detach the shell while the service remains active",
   AttachShell: "attach a vscode shell",

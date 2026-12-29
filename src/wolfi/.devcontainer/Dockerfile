@@ -8,26 +8,9 @@
 # ============================================================================
 # Wolfi base image - kept current by maintenance robot for security patches
 ARG WOLFI_BASE_IMAGE=cgr.dev/chainguard/wolfi-base:latest@sha256:046a67617955321254c25dcffa15f1e0d237249e244286edebf0e3a4ea526a22
-# Official Docker CLI image used to override Wolfi's CLI binary while Wolfi's
-# docker-cli package is still built with a vulnerable Go stdlib revision.
-ARG DOCKER_CLI_IMAGE=docker:29.10.2-cli@sha256:cc8dfc3346c62e18fef4a763004e6a4a09edbe23c2796b5a531bc416fea27439
-
-# Upstream Docker CLI binary pinned to the newest published Docker CLI image.
-# Grype ignores the remaining stdlib CVE in /usr/bin/docker until Docker ships
-# a rebuilt CLI with a fixed Go toolchain.
 ARG ROR_GO_BUILDER_IMAGE=golang:1.27.5-trixie@sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c
 
-# Rebuild embedded Go dependencies before any runtime image is assembled.
-FROM ${ROR_GO_BUILDER_IMAGE} AS container-tools-build
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends python3 && \
-    rm -rf /var/lib/apt/lists/*
-COPY src/common/container-tools /build/container-tools
-ENV GOPATH=/root/go
-RUN --mount=type=cache,target=/root/go/pkg/mod \
-    --mount=type=cache,target=/root/.cache/go-build \
-    python3 /build/container-tools/build.py --output /out
-
+FROM ${ROR_GO_BUILDER_IMAGE} AS go-toolchain
 
 # Keep native signing/storage libraries on Wolfi's own ABI.
 FROM ${WOLFI_BASE_IMAGE} AS container-tools-native
@@ -41,14 +24,12 @@ RUN apk add --no-cache \
     python-3.15 \
     sqlite-dev
 RUN apk add --no-cache systemd-dev
-COPY --from=container-tools-build /usr/local/go /usr/local/go
+COPY --from=go-toolchain /usr/local/go /usr/local/go
 ENV PATH="/usr/local/go/bin:${PATH}"
 COPY src/common/container-tools /build/container-tools
 RUN --mount=type=cache,target=/root/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     python3 /build/container-tools/build.py --output /out --wolfi
-
-FROM ${DOCKER_CLI_IMAGE} AS docker-cli-upstream
 
 # ============================================================================
 # STAGE 1: Base Image with System Packages
@@ -106,6 +87,10 @@ RUN apk add --no-cache \
     # docker-dind-compat provides dind support used by dockerd-entrypoint.sh
     # for cgroup v2 nesting setup (required for k3d/kind delegation).
     docker \
+    docker-cli \
+    docker-cli-buildx \
+    docker-compose \
+    containerd-2 \
     docker-dind \
     docker-dind-compat \
     dockerd-oci-entrypoint \
@@ -155,11 +140,6 @@ RUN apk add --no-cache \
     # Verify critical security tools
     curl --version && \
     git --version
-
-# Replace only the Docker CLI binary. Keep Wolfi's dockerd/DinD packages, but
-# use the upstream CLI while Wolfi's package still embeds vulnerable go1.25.8.
-COPY --from=docker-cli-upstream /usr/local/bin/docker /usr/bin/docker
-RUN docker --version
 
 # ============================================================================
 # STAGE 2: User Setup
@@ -270,7 +250,14 @@ COPY --chmod=0755 src/wolfi/scripts/security-update.sh /usr/local/bin/ror-securi
 RUN /usr/local/bin/ror-security-update.sh
 
 COPY --from=container-tools-native /out /usr/local/share/ror/container-tools
-RUN /usr/local/share/ror/container-tools/install.sh
+RUN /usr/local/share/ror/container-tools/install.sh && \
+    docker --version && \
+    docker compose version && \
+    docker-compose version && \
+    docker buildx version && \
+    containerd --version && \
+    ctr --version && \
+    containerd-shim-runc-v2 -v
 
 # Fail the image build if the OCI runtime lacks its KVM backend.
 RUN crun --version | grep -F '+LIBKRUN' && test -x /usr/bin/krun

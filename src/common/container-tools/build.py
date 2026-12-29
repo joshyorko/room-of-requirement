@@ -90,6 +90,12 @@ def run(arguments, *, cwd=None, env=None, capture=False):
                           text=True, stdout=subprocess.PIPE if capture else None).stdout
 
 
+def download_source(url, archive, *, timeout=180):
+    run(['curl', '-fsSL', '--connect-timeout', '15', '--max-time', str(timeout),
+         '--retry', '3', '--retry-max-time', '600', '--retry-connrefused',
+         '--output', archive, url])
+
+
 def build_binary(source, output, package, tags, ldflags, env, *, static, version=None):
     output.parent.mkdir(parents=True, exist_ok=True)
     run(['go', 'build', '-mod=mod', '-trimpath', '-buildvcs=false', '-tags', tags,
@@ -161,7 +167,7 @@ def build_bundle(output, wolfi=False, source_cache=None):
     (output / 'manifest.json').unlink(missing_ok=True)
     artifacts = []
     build_metadata = []
-    selected = ['compose', 'buildx', 'containerd'] + (['buildah', 'podman', 'skopeo'] if wolfi else [])
+    selected = ['buildah', 'podman', 'skopeo'] if wolfi else ['compose', 'buildx', 'containerd']
     with tempfile.TemporaryDirectory(prefix='ror-container-tools-') as temporary:
         work = Path(temporary)
         for name in selected:
@@ -171,15 +177,13 @@ def build_bundle(output, wolfi=False, source_cache=None):
             if cached and cached.is_file():
                 shutil.copyfile(cached, archive)
             else:
-                run(['curl', '-fSL', '--connect-timeout', '15', '--max-time', '180',
-                     '--output', archive, spec['url']])
+                download_source(spec['url'], archive)
             source = extract_source(archive, spec['sha256'], work / name)
-            native = name in ('buildah', 'podman', 'skopeo')
-            project_env = dict(env, CGO_ENABLED='1' if native else '0')
+            project_env = dict(env, CGO_ENABLED='1' if wolfi else '0')
             run(['go', 'get', 'golang.org/x/net@' + X_NET_VERSION], cwd=source, env=project_env)
             project_version = spec['version']
             revision = spec['revision']
-            if not native:
+            if not wolfi:
                 prefix = output / 'bin'
                 if name == 'compose':
                     commands = [('docker-compose', './cmd', 'e2e',
