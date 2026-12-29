@@ -31,7 +31,7 @@ tracebacks as blocked. Check a valid order first to rule out setup failure.
 
 ## Scope and bounds
 
-Source synchronization baseline: `a56fec0bc23e34683923e23c8cbbce9f82585ab9`.
+Source synchronization baseline: `f0e9a0bec8959210bf36494552dfef2aeb98b57b`.
 
 - `src/common/container-tools/build.py`, `build_bundle` writes one JSON
   object. Check its artifact paths and destinations against `sources.json`,
@@ -53,12 +53,11 @@ provenance, CVEs, or runtime behavior. The builder normally emits one object.
 
 ## Interpret and maintain
 
-At the sync commit six two-document streams reach installer commands.
-The last valid object determines jq -e success, but the TSV pass emits rows
-from both objects. These findings must remain failures until fixed.
-Compare the records with both jq invocations before attributing a new
-mismatch to product code. Check whether a changed contract is intentional
-before modifying the fixture set.
+Expect 680 cases and zero violations. The installer uses jq's slurp mode to
+require exactly one document before validating it and emitting TSV rows in
+the same invocation. Splitting validation and extraction previously let six
+two-document streams reach installer commands when the last object was valid.
+Check the document count and emitted rows before changing the fixtures.
 
 For a sensitivity check copy only this directory and the installer into
 scratch under their original relative paths. In that copy remove the
