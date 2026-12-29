@@ -87,7 +87,15 @@ prepare_podman_runtime() {
         export XDG_RUNTIME_DIR="${runtime_dir}"
     fi
 
-    if command -v mount >/dev/null 2>&1; then
+    # Delegate before user sessions can populate the cgroup root. Docker may
+    # already be running, in which case its entrypoint never runs dind here.
+    if [[ "${ROR_IMAGE_VARIANT:-wolfi}" == wolfi && -x /usr/bin/dind &&
+          -O /sys/fs/cgroup && "$(id -u)" != 0 ]] &&
+        grep -qx '0::/' /proc/1/cgroup &&
+        grep -qw cpu /sys/fs/cgroup/cgroup.controllers &&
+        ! grep -qw cpu /sys/fs/cgroup/cgroup.subtree_control; then
+        run_as_root timeout 15 /usr/bin/dind true
+    elif command -v mount >/dev/null 2>&1; then
         run_as_root mount --make-rshared / 2>/dev/null || \
             log "Warning: Could not make root mount recursively shared"
     fi

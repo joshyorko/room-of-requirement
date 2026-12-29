@@ -15,7 +15,11 @@ if [[ "$variant" == wolfi-systemd ]]; then
     exec "$scripts/wolfi-systemd-runtime-smoke.sh" "$image"
 fi
 
-container="$(docker run -d --privileged \
+cgroup_args=()
+if [[ "$variant" == wolfi ]]; then
+    cgroup_args=(--cgroupns=private)
+fi
+container="$(docker run -d --privileged "${cgroup_args[@]}" \
     --mount type=volume,target=/var/lib/docker \
     --mount type=volume,target=/var/lib/containerd \
     --mount "type=bind,source=$source_root,target=/ror-source,readonly" \

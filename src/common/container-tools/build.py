@@ -161,7 +161,7 @@ def build_bundle(output, wolfi=False, source_cache=None):
     (output / 'manifest.json').unlink(missing_ok=True)
     artifacts = []
     build_metadata = []
-    selected = ['compose', 'buildx', 'containerd'] + (['buildah', 'podman', 'skopeo'] if wolfi else [])
+    selected = ['buildah', 'podman', 'skopeo'] if wolfi else ['compose', 'buildx', 'containerd']
     with tempfile.TemporaryDirectory(prefix='ror-container-tools-') as temporary:
         work = Path(temporary)
         for name in selected:
@@ -174,12 +174,11 @@ def build_bundle(output, wolfi=False, source_cache=None):
                 run(['curl', '-fSL', '--connect-timeout', '15', '--max-time', '180',
                      '--output', archive, spec['url']])
             source = extract_source(archive, spec['sha256'], work / name)
-            native = name in ('buildah', 'podman', 'skopeo')
-            project_env = dict(env, CGO_ENABLED='1' if native else '0')
+            project_env = dict(env, CGO_ENABLED='1' if wolfi else '0')
             run(['go', 'get', 'golang.org/x/net@' + X_NET_VERSION], cwd=source, env=project_env)
             project_version = spec['version']
             revision = spec['revision']
-            if not native:
+            if not wolfi:
                 prefix = output / 'bin'
                 if name == 'compose':
                     commands = [('docker-compose', './cmd', 'e2e',

@@ -67,7 +67,8 @@
   "privileged": true,
   "overrideCommand": false,
   "runArgs": [
-    "--privileged"
+    "--privileged",
+    "--cgroupns=private"
   ],
   "postCreateCommand": "/bin/bash /usr/local/bin/devcontainer-post-create.sh"
 }

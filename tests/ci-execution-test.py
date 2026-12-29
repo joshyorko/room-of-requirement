@@ -258,6 +258,7 @@ class ExecutionTests(unittest.TestCase):
         self.assertIn("-t", executions[4])
         self.assertEqual(executions[4][executions[4].index("-e") + 1], "TERM=xterm-ghostty")
         run = next(c for c in self.calls() if c[:2] == ["docker", "run"])
+        self.assertIn("--cgroupns=private", run)
         self.assertIn("type=bind,source=" + str(ROOT) + ",target=/ror-source,readonly", run)
 
     def test_wolfi_daemon_probe_owns_a_separate_container_on_the_same_image(self):
@@ -461,7 +462,7 @@ class GitSourceTests(unittest.TestCase):
 
 
 class PodmanManagerTests(unittest.TestCase):
-    def probe(self, variant, manager):
+    def probe(self, variant, manager, cpu_max="25000 100000"):
         with tempfile.TemporaryDirectory() as work:
             directory = Path(work)
             fake = '''#!/usr/bin/env python3
@@ -472,6 +473,7 @@ if name == 'id': print('1000')
 elif name == 'stat': print('700')
 elif name == 'podman' and args[0] == 'info':
     print('true overlay netavark ' + os.environ['TEST_MANAGER'])
+elif name == 'podman' and '--cpus' in args: print(os.environ['CPU_MAX'])
 elif name == 'podman' and 'cat' in args: print('wolfi-podman')
 '''
             for name in ("id", "stat", "podman", "buildah", "skopeo"):
@@ -483,13 +485,18 @@ elif name == 'podman' and 'cat' in args: print('wolfi-podman')
                 'runtime_dir="/run/user/$(id -u)"', f'runtime_dir="{directory}"')
             return subprocess.run(["bash", "-c", source], text=True, capture_output=True,
                 env=dict(os.environ, PATH=str(directory) + ":" + os.environ["PATH"],
-                         ROR_IMAGE_VARIANT=variant, TEST_MANAGER=manager), timeout=10)
+                         ROR_IMAGE_VARIANT=variant, TEST_MANAGER=manager, CPU_MAX=cpu_max), timeout=10)
 
     def test_each_flavor_requires_its_own_cgroup_manager(self):
         for variant, manager in (("wolfi", "cgroupfs"), ("wolfi-systemd", "systemd")):
             with self.subTest(variant=variant):
                 result = self.probe(variant, manager)
                 self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_unenforced_cpu_limit_fails(self):
+        for limit in ("max 100000", "50000 100000", ""):
+            with self.subTest(limit=limit):
+                self.assertNotEqual(self.probe("wolfi", "cgroupfs", limit).returncode, 0)
 
     def test_wrong_manager_fails_for_both_flavors(self):
         for variant, manager in (("wolfi", "systemd"), ("wolfi-systemd", "cgroupfs")):

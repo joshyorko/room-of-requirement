@@ -82,8 +82,11 @@ class ContainerToolsInstallTest(unittest.TestCase):
         self.env["PATH"] = f"{commands}:{self.env['PATH']}"
         self.env["ROR_APK_CALL"] = str(self.fixture / "apk-call")
 
-    def add_apk(self):
-        self.add_artifact("apk/buildah-1.45.2-r1000.apk", b"local APK fixture")
+    def wolfi_bundle(self):
+        (self.root / "etc/os-release").write_text('ID="wolfi"\n')
+        self.manifest["artifacts"].clear()
+        for package in ("buildah-1.45.2", "podman-6.0-6.0.2", "skopeo-1.24.1"):
+            self.add_artifact(f"apk/{package}-r1000.apk", b"local APK fixture")
 
     def test_installs_patched_tools_and_restores_all_plugin_links(self):
         existing = self.root / "usr/local/bin/docker-compose"
@@ -201,8 +204,10 @@ class ContainerToolsInstallTest(unittest.TestCase):
         self.assert_no_install()
 
     def test_wolfi_installs_verified_local_apks_without_network_or_repositories(self):
-        (self.root / "etc/os-release").write_text('ID="wolfi"\n')
-        self.add_apk()
+        self.wolfi_bundle()
+        plugin = self.root / "usr/libexec/docker/cli-plugins/docker-buildx"
+        plugin.parent.mkdir(parents=True)
+        plugin.write_text("native plugin")
         self.fake_apk()
         result = self.run_installer()
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -211,12 +216,18 @@ class ContainerToolsInstallTest(unittest.TestCase):
             "--root", str(self.root), "add", "--no-network",
             "--repositories-file", "/dev/null", "--allow-untrusted", "--upgrade",
             str(self.bundle / "apk/buildah-1.45.2-r1000.apk"),
+            str(self.bundle / "apk/podman-6.0-6.0.2-r1000.apk"),
+            str(self.bundle / "apk/skopeo-1.24.1-r1000.apk"),
         ])
+        self.assertEqual(plugin.read_text(), "native plugin")
+        self.assertFalse((self.root / "usr/local").exists())
+        self.assertFalse((self.root / "usr/bin").exists())
+        self.assertEqual((self.root / "usr/share/ror/container-tools/manifest.json").read_bytes(),
+                         (self.bundle / "manifest.json").read_bytes())
         self.assertFalse((self.root / "etc/apk").exists())
 
     def test_apk_checksum_failure_prevents_apk_and_binary_install(self):
-        (self.root / "etc/os-release").write_text("ID=wolfi\n")
-        self.add_apk()
+        self.wolfi_bundle()
         self.fake_apk()
         (self.bundle / "apk/buildah-1.45.2-r1000.apk").write_text("tampered")
         result = self.run_installer()
@@ -224,19 +235,35 @@ class ContainerToolsInstallTest(unittest.TestCase):
         self.assert_no_install()
 
     def test_apk_failure_propagates_before_binary_install(self):
-        (self.root / "etc/os-release").write_text("ID=wolfi\n")
-        self.add_apk()
+        self.wolfi_bundle()
         self.fake_apk(exit_code=42)
         result = self.run_installer()
         self.assertEqual(result.returncode, 42, result.stderr)
         self.assertFalse((self.root / "usr").exists())
 
-    def test_debian_never_installs_apks(self):
-        self.add_apk()
-        self.fake_apk(exit_code=42)
-        result = self.run_installer()
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertFalse((self.fixture / "apk-call").exists())
+    def test_debian_rejects_mixed_bundle(self):
+        self.add_artifact("apk/buildah-1.45.2-r1000.apk", b"local APK fixture")
+        self.fake_apk()
+        self.assertNotEqual(self.run_installer().returncode, 0)
+        self.assert_no_install()
+
+    def test_wolfi_rejects_missing_or_substituted_packages(self):
+        self.wolfi_bundle()
+        self.fake_apk()
+        self.manifest["artifacts"].pop()
+        for extra in (None, "apk/unexpected-1.0.0-r1000.apk", "apk/buildah-1.45.3-r1000.apk"):
+            with self.subTest(extra=extra):
+                if extra:
+                    self.add_artifact(extra, b"local APK fixture")
+                self.assertNotEqual(self.run_installer().returncode, 0)
+                self.assert_no_install()
+                if extra:
+                    self.manifest["artifacts"].pop()
+
+    def test_wolfi_rejects_static_bundle(self):
+        (self.root / "etc/os-release").write_text("ID=wolfi\n")
+        self.assertNotEqual(self.run_installer().returncode, 0)
+        self.assert_no_install()
 
 
 if __name__ == "__main__":

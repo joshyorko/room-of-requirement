@@ -28,7 +28,13 @@ podman_info="$(podman info --format '{{.Host.Security.Rootless}} {{.Store.GraphD
 printf 'Podman runtime: %s; expected cgroup manager: %s\n' "$podman_info" "$expected_manager"
 test "$podman_info" = "true overlay netavark ${expected_manager}"
 podman run --rm docker.io/library/alpine:3.22 sh -c 'wget -q -O- https://example.com >/dev/null'
-podman run --rm --cpus 0.25 docker.io/library/alpine:3.22 true
+cpu_max="$(podman run --rm --cpus 0.25 docker.io/library/alpine:3.22 cat /sys/fs/cgroup/cpu.max)"
+printf 'Podman cpu.max: %s\n' "$cpu_max"
+read -r quota period <<< "$cpu_max"
+if ! [[ "$quota" =~ ^[1-9][0-9]*$ && "$period" =~ ^[1-9][0-9]*$ ]] || (( quota * 4 != period )); then
+    echo "Expected a quarter CPU inside the rootless container" >&2
+    exit 1
+fi
 bind_dir="$(mktemp -d)"
 trap 'rm -rf "$bind_dir"' EXIT
 printf 'wolfi-podman\n' > "$bind_dir/marker"

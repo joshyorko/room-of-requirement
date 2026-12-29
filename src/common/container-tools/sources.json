@@ -27,10 +27,10 @@
       "sha256": "bcf85e76b9d1ce18a20efb32d330a624e7ee6fd368ae1da4ef0b17b0738615c9"
     },
     "podman": {
-      "version": "6.0.2",
-      "revision": "b28edb9ad70ce4317dc762ee9ce0a6d081d154e9",
-      "url": "https://codeload.github.com/containers/podman/tar.gz/refs/tags/v6.0.2",
-      "sha256": "0895a541aeb7aa8e99133ed2b328c1bb40fd397b7c3b01e083396c90e8628756"
+      "version": "6.1.3",
+      "revision": "85b994955e0b4e30fbce9c8351cab85676140ede",
+      "url": "https://codeload.github.com/containers/podman/tar.gz/refs/tags/v6.1.3",
+      "sha256": "6253aee14e573f747ca77e5a83a0df4ef9c2f609604f56715070ed06b6f9ddd8"
     },
     "skopeo": {
       "version": "1.24.1",
