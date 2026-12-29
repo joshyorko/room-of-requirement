@@ -17,7 +17,10 @@ wolfi=false
 if [[ -f "${root}/etc/os-release" ]] && grep -Eq '^ID=("wolfi"|wolfi)$' "${root}/etc/os-release"; then
     wolfi=true
 fi
-jq -e --argjson wolfi "${wolfi}" '
+work_dir="$(mktemp -d)"
+trap 'rm -rf "${work_dir}"' EXIT
+jq -ers --argjson wolfi "${wolfi}" '
+def valid_manifest:
     type == "object" and
     (.go_version | type == "string" and length > 0) and
     (.x_net_version | type == "string" and length > 0) and
@@ -41,13 +44,11 @@ jq -e --argjson wolfi "${wolfi}" '
             "bin/ctr": "/usr/bin/ctr",
             "bin/containerd-shim-runc-v2": "/usr/bin/containerd-shim-runc-v2"
         }
-    end
-' "${manifest}" > /dev/null
-
-work_dir="$(mktemp -d)"
-trap 'rm -rf "${work_dir}"' EXIT
-jq -r '.artifacts[] | [.path, .sha256, (.destination // "-")] | @tsv' \
-    "${manifest}" > "${work_dir}/artifacts"
+    end;
+if length != 1 then error("expected exactly one manifest") else .[0] end |
+select(valid_manifest) |
+.artifacts[] | [.path, .sha256, (.destination // "-")] | @tsv
+' "${manifest}" > "${work_dir}/artifacts"
 
 apks=()
 while IFS=$'\t' read -r artifact expected destination; do

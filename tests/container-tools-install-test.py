@@ -58,8 +58,10 @@ class ContainerToolsInstallTest(unittest.TestCase):
             entry["destination"] = destination
         self.manifest["artifacts"].append(entry)
 
-    def run_installer(self):
-        (self.bundle / "manifest.json").write_text(json.dumps(self.manifest) + "\n")
+    def run_installer(self, raw=None):
+        if raw is None:
+            raw = json.dumps(self.manifest) + "\n"
+        (self.bundle / "manifest.json").write_text(raw)
         return subprocess.run(
             ["bash", str(INSTALLER)], env=self.env, text=True,
             capture_output=True, timeout=15,
@@ -182,14 +184,17 @@ class ContainerToolsInstallTest(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assert_no_install()
 
-    def test_invalid_json_rejects_before_writing(self):
-        (self.bundle / "manifest.json").write_text("not json\n")
-        result = subprocess.run(
-            ["bash", str(INSTALLER)], env=self.env, text=True,
-            capture_output=True, timeout=15,
-        )
-        self.assertNotEqual(result.returncode, 0)
-        self.assert_no_install()
+    def test_requires_one_json_document_before_writing(self):
+        self.fake_apk()
+        for system in ("debian", "wolfi"):
+            if system == "wolfi":
+                self.wolfi_bundle()
+            valid = json.dumps(self.manifest)
+            for raw in ("", "not json", valid + "\n" + valid, '{"artifacts":[]}\n' + valid):
+                with self.subTest(system=system, size=len(raw)):
+                    result = self.run_installer(raw)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assert_no_install()
 
     def test_unsafe_artifact_path_rejects_before_writing(self):
         self.manifest["artifacts"][-1]["path"] = "../outside"
