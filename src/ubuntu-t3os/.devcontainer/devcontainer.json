@@ -5,6 +5,7 @@
     "context": "../../.."
   },
   "workspaceFolder": "/workspaces/room-of-requirement",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/room-of-requirement,type=bind",
   "containerUser": "root",
   "remoteUser": "vscode",
   "updateRemoteUserUID": false,

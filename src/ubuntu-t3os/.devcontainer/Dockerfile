@@ -10,7 +10,7 @@ LABEL org.opencontainers.image.title="Room of Requirement Ubuntu T3OS"
 LABEL org.opencontainers.image.description="Ubuntu 26.04 systemd DevContainer with vendored T3OS v0.0.9 userspace"
 LABEL org.opencontainers.image.source="https://github.com/joshyorko/room-of-requirement"
 LABEL org.opencontainers.image.licenses="MIT"
-LABEL devcontainer.metadata='[{"containerUser":"root","remoteUser":"vscode","updateRemoteUserUID":false,"overrideCommand":false,"privileged":true,"runArgs":["--privileged","--cgroupns=private"],"remoteEnv":{"SHELL":"/bin/zsh","DOCKER_BUILDKIT":"1","XDG_RUNTIME_DIR":"/run/user/1000","DBUS_SESSION_BUS_ADDRESS":"unix:path=/run/user/1000/bus","PLAYWRIGHT_BROWSERS_PATH":"/opt/ms-playwright"}}]'
+LABEL devcontainer.metadata='[{"workspaceFolder":"/workspaces/room-of-requirement","workspaceMount":"source=${localWorkspaceFolder},target=/workspaces/room-of-requirement,type=bind","containerUser":"root","remoteUser":"vscode","updateRemoteUserUID":false,"overrideCommand":false,"privileged":true,"runArgs":["--privileged","--cgroupns=private"],"remoteEnv":{"SHELL":"/bin/zsh","DOCKER_BUILDKIT":"1","XDG_RUNTIME_DIR":"/run/user/1000","DBUS_SESSION_BUS_ADDRESS":"unix:path=/run/user/1000/bus","PLAYWRIGHT_BROWSERS_PATH":"/opt/ms-playwright"}}]'
 
 ENV LANG=C.UTF-8 \
     LC_ALL=C.UTF-8 \

@@ -342,6 +342,30 @@ class Spaces:
         self.changed = threading.Event()  # a screen opened or closed
         self.waiting: dict[int, threading.Event] = {}  # n -> ends the wait. The oldest is first
 
+    def refresh_key(self, key: str) -> None:
+        """Point by-key at the newest connected screen for this session.
+
+        One session can open more than one screen. Closing the newest screen
+        must not delete the mapping while an older screen is still connected.
+        Waiting screens stay unpublished, because their shell commands must not
+        keep the old DISPLAY.
+        """
+        if not key:
+            return
+        chosen = None
+        for n, held in self.keys.items():
+            if held == key and n in self.live and n not in self.waiting:
+                chosen = n
+        path = f"{BY_KEY}/{key}"
+        if chosen is None:
+            with contextlib.suppress(FileNotFoundError):
+                os.remove(path)
+            return
+        os.makedirs(BY_KEY, mode=0o700, exist_ok=True)
+        with open(f"{BY_KEY}/.{key}", "w") as f:
+            f.write(display(chosen) + "\n")
+        os.replace(f"{BY_KEY}/.{key}", path)
+
     def create(self, label: str, key: str = "") -> int:
         with self.lock:
             n = next((n for n in self.free if not taken(n)), None)
@@ -388,10 +412,7 @@ class Spaces:
         if re.fullmatch(r"[A-Za-z0-9-]{1,64}", key):
             with self.lock:  # another screen of the session can open or close now
                 self.keys[n] = key
-                os.makedirs(BY_KEY, mode=0o700, exist_ok=True)
-                with open(f"{BY_KEY}/.{key}", "w") as f:
-                    f.write(display(n) + "\n")
-                os.replace(f"{BY_KEY}/.{key}", f"{BY_KEY}/{key}")
+                self.refresh_key(key)
 
     def keep_shared(self) -> None:
         """Runs share() after each change. Only this thread does, because of two `tailscale serve`
@@ -459,9 +480,8 @@ class Spaces:
         # of the same session keeps the file.
         key = self.keys.pop(n, "")
         if key:
-            with self.lock, contextlib.suppress(FileNotFoundError), open(f"{BY_KEY}/{key}") as f:
-                if f.read() == f"{display(n)}\n":
-                    os.remove(f.name)
+            with self.lock:
+                self.refresh_key(key)
         # Before the X server and before n is free, so a new space never gets them.
         sweep(n, key)
         subprocess.run(["systemctl", "--user", "stop", f"t3os-space-{n}.slice"], capture_output=True)
@@ -490,10 +510,9 @@ class Spaces:
                 f.write(display(n) + "\n")
             # Until the session takes the screen back, its new shell commands must not get
             # this DISPLAY. The end of the wait stops everything that has it.
-            with contextlib.suppress(FileNotFoundError), open(path) as f:
-                if f.read() == f"{display(n)}\n":  # not of a second agent with the same session
-                    os.remove(path)
             wait = self.waiting[n] = threading.Event()
+            key = self.keys.get(n, "")
+            self.refresh_key(key)
             for oldest in list(self.waiting.values())[:-KEEP_MAX]:
                 oldest.set()
         wait.wait(KEEP)

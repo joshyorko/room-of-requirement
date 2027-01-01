@@ -19,6 +19,8 @@ assert 'ENTRYPOINT ["/usr/lib/systemd/systemd"]' in dockerfile
 assert 'CMD ["--system", "--unit=multi-user.target"]' in dockerfile
 assert "STOPSIGNAL SIGRTMIN+3" in dockerfile
 assert "systemctl mask getty@tty1.service" in dockerfile
+assert config["workspaceFolder"] == "/workspaces/room-of-requirement"
+assert config["workspaceMount"] == "source=${localWorkspaceFolder},target=/workspaces/room-of-requirement,type=bind"
 assert config["containerUser"] == "root"
 assert config["remoteUser"] == "vscode"
 assert config["updateRemoteUserUID"] is False
