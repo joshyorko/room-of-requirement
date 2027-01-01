@@ -74,6 +74,8 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(json.loads(self.promotion(variant="wolfi").stdout), ["wolfi", "secure"])
         self.assertEqual(json.loads(self.promotion(variant="wolfi-systemd").stdout),
                          ["wolfi-systemd"])
+        self.assertEqual(json.loads(self.promotion(variant="ubuntu-t3os").stdout),
+                         ["ubuntu-t3os"])
 
     def test_failed_skipped_cancelled_missing_gates_never_promote(self):
         for gate in ("verify", "attest", "provenance"):
@@ -113,6 +115,8 @@ class PolicyTests(unittest.TestCase):
                          ["v1.2.3-wolfi", "v1.2-wolfi", "v1-wolfi"])
         self.assertEqual(json.loads(self.promotion(**release, variant="wolfi-systemd").stdout),
                          ["v1.2.3-wolfi-systemd", "v1.2-wolfi-systemd", "v1-wolfi-systemd"])
+        self.assertEqual(json.loads(self.promotion(**release, variant="ubuntu-t3os").stdout),
+                         ["v1.2.3-ubuntu-t3os", "v1.2-ubuntu-t3os", "v1-ubuntu-t3os"])
         for changes in (dict(tag_sha=SHA), dict(main_ancestor=False),
                         dict(latest_release="v1.2.4"), dict(release_tag="v1.2.4"),
                         dict(ref="refs/heads/topic"), dict(release_version="1.2.3-rc.1")):

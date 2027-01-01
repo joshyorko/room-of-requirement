@@ -38,7 +38,7 @@ on:
       variant:
         type: choice
         default: ubuntu-noble
-        options: [ubuntu-noble, debian-trixie, wolfi, wolfi-systemd]
+        options: [ubuntu-noble, debian-trixie, wolfi, wolfi-systemd, ubuntu-t3os]
       publish:
         description: Publish a candidate (branch candidates never promote production aliases)
         type: boolean

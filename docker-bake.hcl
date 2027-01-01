@@ -7,7 +7,8 @@ group "default" {
   targets = [
     "ubuntu-noble",
     "debian-trixie",
-    "wolfi"
+    "wolfi",
+    "ubuntu-t3os"
   ]
 }
 
@@ -32,5 +33,13 @@ target "wolfi" {
   dockerfile = "src/wolfi/.devcontainer/Dockerfile"
   tags = [
     "${IMAGE_NAME}:wolfi"
+  ]
+}
+
+target "ubuntu-t3os" {
+  context = "."
+  dockerfile = "src/ubuntu-t3os/.devcontainer/Dockerfile"
+  tags = [
+    "${IMAGE_NAME}:ubuntu-t3os"
   ]
 }

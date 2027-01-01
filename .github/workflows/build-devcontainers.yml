@@ -44,7 +44,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [ubuntu-noble, debian-trixie, wolfi, wolfi-systemd]
+        variant: [ubuntu-noble, debian-trixie, wolfi, wolfi-systemd, ubuntu-t3os]
     uses: ./.github/workflows/build-image.yml
     with:
       variant: ${{ matrix.variant }}

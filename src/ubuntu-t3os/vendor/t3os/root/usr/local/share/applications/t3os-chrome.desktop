@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Google Chrome
+Comment=Chrome in dark mode with a separate profile for each agent screen
+Exec=google-chrome --force-dark-mode --ozone-platform=x11 --password-store=basic --no-first-run --no-default-browser-check %U
+Icon=google-chrome
+Terminal=false
+Categories=Network;WebBrowser;
