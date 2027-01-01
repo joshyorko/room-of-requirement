@@ -40,6 +40,6 @@ Keep each action on the code line named in `Spaces.tla`. If `create()` stops res
 ## Coverage
 
 - `src/ubuntu-t3os/vendor/t3os/root/usr/local/bin/t3os-space`: `display`, `port`, `Spaces.create`, `Spaces.start`, `Spaces.destroy`
-- Sync commit: recorded after this skill's first passing run on the branch that added it. Until that commit exists, treat the working tree as the sync point and replace this line with the commit that lands the model.
+- Sync commit: `e0f66de3da7f1032c91f269c4f48f05b504f47ae`. Move this forward only after confirming the model still describes `t3os-space` at the new commit.
 
 Out of scope: Tailscale forwards, the 30-minute reconnect wait, systemd unit startup order, and Chrome itself.
