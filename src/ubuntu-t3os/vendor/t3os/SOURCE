@@ -1,0 +1,7 @@
+Upstream: https://github.com/pingdotgg/t3os
+Tag: v0.0.9
+Commit: 2b17de38f45af57be3c2e8f70dbcfa25ea952628
+License: MIT (see T3OS-LICENSE)
+Vendored userspace files only. Bare-metal install, ISO, disk, kernel, Wi-Fi, Tailscale join, firewall, and hardware recovery are excluded.
+Local CodeQL hygiene patches: initialize update target before use, avoid returning a None procedure result, and comment intentional empty except/return paths.
+Local space-daemon patch: when one session opens more than one screen, closing the newest screen republishes by-key for a screen that is still connected.

@@ -1,0 +1,16 @@
+[Unit]
+Description=T3 Code server
+After=default.target
+
+[Service]
+Type=simple
+Environment=HOME=/home/vscode
+Environment=T3CODE_HOME=/home/vscode/.t3
+Environment=PATH=/home/vscode/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
+ExecStart=/usr/local/bin/t3 serve --host 127.0.0.1 --base-dir /home/vscode/.t3
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

@@ -34,9 +34,14 @@ Variant tags:
 | `wolfi` | Wolfi | Chainguard secure/minimal variant |
 | `secure` | Wolfi | Secure/minimal alias |
 | `wolfi-systemd` | Wolfi + systemd | Opt-in system manager and `vscode` user services |
+| `ubuntu-t3os` | Ubuntu 26.04 + systemd | T3OS-inspired agent desktop, T3 Code, and isolated screens |
 
 `wolfi-systemd` is a distinct image target and never replaces the existing
 `wolfi` or `secure` tags.
+
+`ubuntu-t3os` is a separate Ubuntu 26.04 image. It vendors T3OS v0.0.9
+userspace and does not replace `ubuntu-noble` or `wolfi-systemd`. See
+[Ubuntu T3OS](docs/UBUNTU-T3OS.md).
 
 ### Option 2: Open This Repository
 
@@ -70,6 +75,7 @@ room-of-requirement/
 │   ├── debian-trixie/.devcontainer # Microsoft Debian baseline
 │   ├── wolfi/.devcontainer/        # Chainguard secure/minimal variant
 │   ├── wolfi-systemd/.devcontainer # Opt-in Wolfi systemd configuration
+│   ├── ubuntu-t3os/.devcontainer   # Ubuntu 26.04 T3OS-inspired systemd image
 │   └── common/                     # Shared Brewfiles, config, scripts, ujust
 └── docker-bake.hcl                 # Dockerfile-only inspection targets
 ```
@@ -135,6 +141,7 @@ docker build -f src/ubuntu-noble/.devcontainer/Dockerfile .
 docker build -f src/debian-trixie/.devcontainer/Dockerfile .
 docker build -f src/wolfi/.devcontainer/Dockerfile .
 docker build --target wolfi-systemd -f src/wolfi-systemd/.devcontainer/Dockerfile .
+docker build -f src/ubuntu-t3os/.devcontainer/Dockerfile .
 ```
 
 Build a runnable image with Dev Container feature processing:
@@ -142,6 +149,7 @@ Build a runnable image with Dev Container feature processing:
 ```bash
 devcontainer build --workspace-folder . --config src/ubuntu-noble/.devcontainer/devcontainer.json
 devcontainer build --workspace-folder . --config src/wolfi-systemd/.devcontainer/devcontainer.json
+devcontainer build --workspace-folder . --config src/ubuntu-t3os/.devcontainer/devcontainer.json
 ```
 
 Published GHCR images are built with `devcontainer build`, not raw `docker build`
@@ -271,7 +279,8 @@ room-of-requirement/
 │   ├── ubuntu-noble/        # Default Microsoft Ubuntu variant
 │   ├── debian-trixie/       # Microsoft Debian baseline variant
 │   ├── wolfi/               # Chainguard secure/minimal variant
-│   └── wolfi-systemd/       # Opt-in Wolfi systemd variant
+│   ├── wolfi-systemd/       # Opt-in Wolfi systemd variant
+│   └── ubuntu-t3os/         # Ubuntu 26.04 T3OS-inspired systemd variant
 ├── docker-bake.hcl          # Dockerfile-only inspection targets
 ├── templates/               # Project starter templates
 ├── automation/              # Maintenance automation
