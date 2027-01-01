@@ -7,12 +7,15 @@ variant="${2:?variant required}"
 scripts="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source_root="$(cd "$scripts/../.." && pwd)"
 case "$variant" in
-    ubuntu-noble|debian-trixie|wolfi|wolfi-systemd) ;;
+    ubuntu-noble|debian-trixie|wolfi|wolfi-systemd|ubuntu-t3os) ;;
     *) echo "Unsupported smoke variant: $variant" >&2; exit 1 ;;
 esac
 
 if [[ "$variant" == wolfi-systemd ]]; then
     exec "$scripts/wolfi-systemd-runtime-smoke.sh" "$image"
+fi
+if [[ "$variant" == ubuntu-t3os ]]; then
+    exec "$scripts/ubuntu-t3os-runtime-smoke.sh" "$image"
 fi
 
 cgroup_args=()

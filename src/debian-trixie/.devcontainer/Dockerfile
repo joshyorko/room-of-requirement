@@ -90,6 +90,12 @@ RUN mkdir -p /home/linuxbrew && \
     chmod 775 /home/linuxbrew/.linuxbrew && \
     git config --system --add safe.directory /home/linuxbrew/.linuxbrew/Homebrew
 
+# Homebrew portable Ruby 4.0.10 vendors debug 1.11.1, which the scan gate now
+# treats as Critical with a published fix.
+COPY src/common/scripts/upgrade-debug-gem.sh /usr/local/bin/upgrade-debug-gem.sh
+RUN chmod 0755 /usr/local/bin/upgrade-debug-gem.sh && \
+    /usr/local/bin/upgrade-debug-gem.sh
+
 RUN mkdir -p \
         /usr/local/share/mise \
         /home/vscode/.cache/mise \

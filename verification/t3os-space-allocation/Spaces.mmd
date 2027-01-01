@@ -1,0 +1,32 @@
+---
+title: "Agent screen numbers"
+---
+stateDiagram-v2
+  state "Legend" as legend {
+    lg0: idle
+    lg1: busy
+  }
+  class lg0 teal
+  class lg1 blue
+  s0: No screens open
+  s1: A reserved screen is still starting
+  s2: Screens are open
+  s3: A closed screen is still shutting down
+  s4: A screen is starting while another is closing
+  [*] --> s0
+  s0 --> s1: a session reserves a free screen number
+  s1 --> s2: the reserved screen's X server starts or a session closes its screen
+  s1 --> s0: a session closes its screen
+  s2 --> s1: a session reserves a free screen number
+  s2 --> s3: a session closes its screen
+  s1 --> s4: a session closes its screen
+  s3 --> s0: the closed screen's X server stops
+  s3 --> s4: a session reserves a free screen number
+  s4 --> s1: the closed screen's X server stops
+  s4 --> s3: the reserved screen's X server starts or a session closes its screen
+  s3 --> s2: the closed screen's X server stops
+  class s0 teal
+  class s1 blue
+  class s2 blue
+  class s3 blue
+  class s4 blue

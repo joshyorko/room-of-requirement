@@ -227,6 +227,12 @@ RUN mkdir -p /home/linuxbrew && \
     chmod 775 /home/linuxbrew/.linuxbrew && \
     git config --system --add safe.directory /home/linuxbrew/.linuxbrew/Homebrew
 
+# Homebrew portable Ruby vendors debug 1.11.1, and Wolfi Ruby vendors 1.9.2.
+# Both are Critical findings with the published 1.11.2 fix.
+COPY src/common/scripts/upgrade-debug-gem.sh /usr/local/bin/upgrade-debug-gem.sh
+RUN chmod 0755 /usr/local/bin/upgrade-debug-gem.sh && \
+    /usr/local/bin/upgrade-debug-gem.sh
+
 # ============================================================================
 # Prepare mise cache directories for post-create runtime hydration
 # ============================================================================

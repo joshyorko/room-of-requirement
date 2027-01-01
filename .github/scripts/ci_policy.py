@@ -10,6 +10,7 @@ VARIANTS = {
     "debian-trixie": ["debian-trixie"],
     "wolfi": ["wolfi", "secure"],
     "wolfi-systemd": ["wolfi-systemd"],
+    "ubuntu-t3os": ["ubuntu-t3os"],
 }
 
 
