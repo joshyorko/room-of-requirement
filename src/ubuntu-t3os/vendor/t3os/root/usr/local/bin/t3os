@@ -383,6 +383,7 @@ def failed_checks() -> List[str]:
         if "error" not in host:
             return sorted(name for name, check in host["checks"].items() if check["status"] == "FAIL")[:20]
     except (OSError, ValueError, KeyError, subprocess.TimeoutExpired):
+        # The doctor gave no usable result; report that as a failed check.
         pass
     return ["doctor.run"]
 
@@ -393,6 +394,7 @@ def read_drafts() -> List[dict]:
         try:
             drafts.append({**json.loads(path.read_text()), "id": path.stem})
         except (OSError, ValueError):
+            # Skip unreadable or truncated draft files.
             pass
     return drafts
 
@@ -468,7 +470,8 @@ def feedback(args: argparse.Namespace) -> None:
     if args.action == "send":
         draft = find_draft(args.id)
         if args.shown or draft.get("sent"):
-            return send(draft)
+            send(draft)
+            return
         # Test sessions often gave their user only a summary, and then took the yes as a yes to all of it.
         print(f"""NOT SENT YET. A send shares exactly this:
 
@@ -486,6 +489,7 @@ checks, before they said yes?
         print(f"Deleted draft {args.id}. Nothing was sent.")
         return
     draft_report(args)
+    return
 
 
 def draft_report(args: argparse.Namespace) -> None:
@@ -595,6 +599,7 @@ def agent() -> str:
 
 def update(args: argparse.Namespace) -> None:
     entries, _ = history()
+    newest = None
     if args.notice:
         return notice(entries)
     if args.action == "show":
@@ -643,7 +648,10 @@ def update(args: argparse.Namespace) -> None:
             print(f"The update record is saved. Only the notice cache could not be written: {error}", file=sys.stderr)
     print(f"{test_note()}Recorded: {line['kind']}. This PC runs {label(line)}.")
     if args.action == "start":
+        if newest is None:
+            raise Stop("No update target was recorded.")
         print(f"Update target: {newest.version} ({newest.commit}).")
+    return
 
 
 def done_line(now: dict, start: dict) -> dict:
