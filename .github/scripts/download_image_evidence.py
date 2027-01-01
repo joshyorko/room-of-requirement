@@ -7,21 +7,74 @@ import os
 from pathlib import Path
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
 
 from ci_policy import require
 
+# urllib copies Authorization onto redirected requests. Artifact downloads
+# redirect from api.github.com to a pre-signed storage host that must not
+# receive GitHub credentials.
+GITHUB_CREDENTIAL_HEADERS = (
+    "authorization",
+    "cookie",
+    "proxy-authorization",
+    "x-github-api-version",
+)
 
-def api(url, token):
-    request = urllib.request.Request(url, headers={
+
+def origin(url):
+    parsed = urllib.parse.urlparse(url)
+    default_port = 443 if parsed.scheme == "https" else 80
+    return parsed.scheme, parsed.hostname, parsed.port or default_port
+
+
+def strip_credentials(request):
+    for store in (request.headers, request.unredirected_hdrs):
+        for key in list(store):
+            if key.lower() in GITHUB_CREDENTIAL_HEADERS:
+                del store[key]
+
+
+class StripCredentialsOnCrossOriginRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        redirected = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if redirected is None:
+            return None
+        if origin(req.full_url) != origin(redirected.full_url):
+            strip_credentials(redirected)
+        return redirected
+
+
+def github_opener():
+    return urllib.request.build_opener(StripCredentialsOnCrossOriginRedirect)
+
+
+def github_headers(token):
+    return {
         "Accept": "application/vnd.github+json",
         "Authorization": f"Bearer {token}",
         "X-GitHub-Api-Version": "2022-11-28",
         "User-Agent": "room-of-requirement-ci",
-    })
-    with urllib.request.urlopen(request) as response:
+    }
+
+
+def fetch(url, token):
+    request = urllib.request.Request(url, headers=github_headers(token))
+    with github_opener().open(request, timeout=60) as response:
         return response.read(), response.headers.get_content_type()
+
+
+def require_github_api_url(url):
+    parsed = urllib.parse.urlparse(url)
+    require(parsed.scheme == "https" and parsed.hostname == "api.github.com",
+            "GitHub API requests must stay on https://api.github.com")
+
+
+def api(url, token):
+    require_github_api_url(url)
+    return fetch(url, token)
 
 
 def artifacts(repository, run_id, token):
@@ -49,6 +102,18 @@ def choose(artifacts, variant, attempt):
     raise ValueError(f"no image-evidence artifact for {variant} at attempt {attempt} or earlier")
 
 
+def extract_evidence(raw, destination):
+    destination.mkdir(parents=True, exist_ok=True)
+    root = destination.resolve()
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        for info in archive.infolist():
+            target = (root / info.filename).resolve()
+            require(target == root or root in target.parents,
+                    f"evidence archive member escapes destination: {info.filename}")
+            archive.extract(info, root)
+    require((destination / "sbom.spdx.json").is_file(), "downloaded evidence is missing the SBOM")
+
+
 def main():
     repository = os.environ["GITHUB_REPOSITORY"]
     run_id = os.environ["GITHUB_RUN_ID"]
@@ -58,10 +123,7 @@ def main():
     destination = Path(os.environ["RUNNER_TEMP"]) / "image-evidence"
     chosen = choose(artifacts(repository, run_id, token), variant, attempt)
     raw, _ = api(chosen["archive_download_url"], token)
-    destination.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
-        archive.extractall(destination)
-    require((destination / "sbom.spdx.json").is_file(), "downloaded evidence is missing the SBOM")
+    extract_evidence(raw, destination)
     print(f"downloaded {chosen['name']}")
 
 
