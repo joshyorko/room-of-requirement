@@ -84,6 +84,10 @@ RUN mkdir -p /home/linuxbrew && \
     chmod 775 /home/linuxbrew/.linuxbrew && \
     git config --system --add safe.directory /home/linuxbrew/.linuxbrew/Homebrew
 
+COPY src/common/scripts/upgrade-debug-gem.sh /usr/local/bin/upgrade-debug-gem.sh
+RUN chmod 0755 /usr/local/bin/upgrade-debug-gem.sh && \
+    /usr/local/bin/upgrade-debug-gem.sh
+
 COPY src/ubuntu-t3os/vendor/t3os /tmp/t3os-vendor
 COPY src/ubuntu-t3os/scripts/install-t3os.sh /tmp/install-t3os.sh
 RUN chmod 0755 /tmp/install-t3os.sh && \

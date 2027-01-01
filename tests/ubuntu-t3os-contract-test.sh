@@ -58,5 +58,10 @@ assert "pairing" in runtime.lower() or "T3 pairing" in runtime
 install = (root / "src/ubuntu-t3os/scripts/install-t3os.sh").read_text()
 assert "T3OS_INSTALL_PING=0" in install
 assert "linux-image-generic-hwe-26.04-edge" not in install
+assert "go1.27.5" in install
+assert "handlebars-4.7.10.tgz" in install
+assert "golang.org/x/net@v0.60.0" in install
+assert "add_github_source" in install
+assert "upgrade-debug-gem.sh" in dockerfile
 print("Ubuntu T3OS contract tests passed")
 PY

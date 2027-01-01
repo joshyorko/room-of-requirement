@@ -49,7 +49,15 @@ for unit in t3os-display.service t3os-wm.service t3os-panel.service t3os-spaced.
 done
 
 [ -S /tmp/.X11-unix/X99 ] || fail "shared display :99 is missing"
-[ -S /tmp/t3os-spaces/ctl.sock ] || fail "space daemon socket is missing"
+socket_ready=0
+for _ in $(seq 1 30); do
+    if [ -S /tmp/t3os-spaces/ctl.sock ]; then
+        socket_ready=1
+        break
+    fi
+    sleep 1
+done
+[ "${socket_ready}" = 1 ] || fail "space daemon socket is missing"
 [ -s /home/vscode/.config/t3os/vncpasswd ] || fail "runtime VNC password was not created"
 [ ! -e /etc/t3os/tailscale-authkey ] || fail "image contains a Tailscale auth key"
 
