@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.22.0](https://github.com/joshyorko/room-of-requirement/compare/v1.21.3...v1.22.0) (2027-01-02)
+
+
+### ✨ Features
+
+* add Ubuntu 26.04 T3OS systemd image ([#657](https://github.com/joshyorko/room-of-requirement/issues/657)) ([02663de](https://github.com/joshyorko/room-of-requirement/commit/02663de601fa5f83e822ad72e37a6c0dc336f80c))
+
+
+### 🐛 Bug Fixes
+
+* attest a compact SBOM so ubuntu-t3os can be promoted ([#658](https://github.com/joshyorko/room-of-requirement/issues/658)) ([60fbfff](https://github.com/joshyorko/room-of-requirement/commit/60fbfffff6eac506faf61a7cacc1725d70f07d93))
+* **wolfi:** restore rootless Podman CPU limits and use native Docker packages ([#651](https://github.com/joshyorko/room-of-requirement/issues/651)) ([52bb1ad](https://github.com/joshyorko/room-of-requirement/commit/52bb1ada86897f08806157d789d272462f7e152b))
+
 ## [1.21.3](https://github.com/joshyorko/room-of-requirement/compare/v1.21.2...v1.21.3) (2026-12-18)
 
 
